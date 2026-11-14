@@ -2,7 +2,10 @@ FROM rust:alpine AS builder
 # openssl-dev is required by webauthn-rs; OPENSSL_STATIC links it into the binary
 # so the runtime image doesn't need OpenSSL shared libraries.
 # curl + jq are needed to fetch the emoji dataset before compilation.
-RUN apk add --no-cache musl-dev sqlite-dev openssl-dev openssl-libs-static curl jq
+# apk upgrade first: OpenSSL and musl are statically linked into the binary, so the
+# builder's packages (not the runtime image's) decide whether their CVE fixes ship.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache musl-dev sqlite-dev openssl-dev openssl-libs-static curl jq
 WORKDIR /app
 COPY . .
 ARG VERSION=dev
@@ -21,7 +24,7 @@ RUN cargo test --bin kv_manager 2>&1
 
 # ── production image ──────────────────────────────────────────────────────────
 FROM alpine:3.21 AS prod
-RUN apk add --no-cache sqlite-libs ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache sqlite-libs ca-certificates
 WORKDIR /app
 COPY --from=builder /app/target/release/kv_manager .
 COPY --from=builder /app/migrations ./migrations
@@ -32,7 +35,7 @@ CMD ["./kv_manager"]
 
 # ── dev image ────────────────────────────────────────────────────────────────
 FROM alpine:3.21 AS dev
-RUN apk add --no-cache sqlite-libs ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache sqlite-libs ca-certificates
 WORKDIR /app
 COPY --from=builder /app/target/release/kv_manager .
 COPY --from=builder /app/migrations ./migrations
