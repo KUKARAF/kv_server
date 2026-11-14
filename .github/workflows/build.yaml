@@ -3,6 +3,9 @@ name: Build and push
 on:
   push:
     branches: [main]
+  # Weekly rebuild so Alpine security fixes reach :latest without a code change.
+  schedule:
+    - cron: "0 4 * * 1"
 
 env:
   REGISTRY: ghcr.io
@@ -56,6 +59,7 @@ jobs:
         with:
           context: .
           target: prod
+          pull: true
           push: true
           build-args: |
             VERSION=${{ steps.version.outputs.tag }}
