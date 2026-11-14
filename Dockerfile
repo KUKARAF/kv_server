@@ -24,7 +24,7 @@ RUN cargo test --bin kv_manager 2>&1
 
 # ── production image ──────────────────────────────────────────────────────────
 FROM alpine:3.21 AS prod
-RUN apk upgrade --no-cache && apk add --no-cache sqlite-libs ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 WORKDIR /app
 COPY --from=builder /app/target/release/kv_manager .
 COPY --from=builder /app/migrations ./migrations
@@ -35,7 +35,7 @@ CMD ["./kv_manager"]
 
 # ── dev image ────────────────────────────────────────────────────────────────
 FROM alpine:3.21 AS dev
-RUN apk upgrade --no-cache && apk add --no-cache sqlite-libs ca-certificates
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 WORKDIR /app
 COPY --from=builder /app/target/release/kv_manager .
 COPY --from=builder /app/migrations ./migrations

@@ -140,9 +140,12 @@ pub async fn create_request(
 
     tx.commit().await?;
 
+    // The approval link deliberately carries no token: the admin must read the approval code
+    // off the requesting device (`approve_token`) and type it into the approval page, so a
+    // link/QR/notification alone can never be enough to approve.
     let url = format!(
-        "{}/admin/session-request.html?id={}&token={}",
-        state.config.public_base_url, id, approve_token
+        "{}/admin/session-request.html?id={}",
+        state.config.public_base_url, id
     );
 
     Ok((
@@ -351,11 +354,10 @@ pub async fn approve(
     .await?
     .ok_or(AppError::NotFound)?;
 
-    // The token is held only by the requester and delivered to the admin exclusively via the
-    // requesting device's own link/QR — never via the dashboard toast or any id-only surface.
-    // Without this, a valid admin session + the request id (visible from a bare notification)
-    // would be sufficient to approve, which is exactly the "click notification, click
-    // approve" gap this closes.
+    // The token is held only by the requester and shown only on the requesting device; the
+    // admin must read it there and supply it explicitly — it is never embedded in the approval
+    // link, dashboard toast or any id-only surface. Without this, a valid admin session + the
+    // request id (visible from a bare notification) would be sufficient to approve.
     if hash_key(&body.token) != row.approve_token_hash {
         return Err(AppError::NotFound);
     }

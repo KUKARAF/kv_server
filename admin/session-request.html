@@ -40,7 +40,6 @@
     .status-msg .status-icon { font-size: 3rem; margin-bottom: 1rem; }
     .open-in-app { display: block; text-align: center; margin-top: 1rem; color: #93c5fd; font-size: 13px; }
     .ownership-warning { background: #2a1414; border: 1px solid #7f1d1d; color: #f87171; border-radius: 6px; padding: 0.75rem 0.9rem; font-size: 13px; margin-top: 1.25rem; }
-    .token-warning { background: #2a1414; border: 1px solid #7f1d1d; color: #f87171; border-radius: 6px; padding: 0.75rem 0.9rem; font-size: 13px; margin-top: 1.25rem; }
   </style>
 </head>
 <body class="login-page">
@@ -73,10 +72,14 @@
         this request.
       </div>
 
-      <div id="token-warning" class="token-warning hidden">
-        ⚠️ No approval token in this link — this page was opened from a notification, not
-        from the requesting device. You cannot approve from here. Open the exact link, or
-        scan the QR code, shown by the requesting device itself. (Reject still works.)
+      <div class="duration-row">
+        <label for="approve-code">Approval code</label>
+        <input id="approve-code" type="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="Shown on the requesting device"
+               oninput="updateApproveEnabled()"
+               style="width:100%;box-sizing:border-box;font-family:monospace;">
+        <p class="duration-hint">Read the code from the device that made this request and
+          enter it here. It is not part of this link. (Reject works without it.)</p>
       </div>
 
       <div class="duration-row">
@@ -112,7 +115,6 @@
     // ── Init ──────────────────────────────────────────────────────────────────
     const params = new URLSearchParams(location.search);
     const requestId = params.get('id');
-    const approveToken = params.get('token');
 
     if (!requestId) {
       showStatus('❌', 'No request ID provided.');
@@ -170,21 +172,24 @@
         document.getElementById('reject-btn').disabled = true;
       }
 
-      if (!approveToken) {
-        document.getElementById('token-warning').classList.remove('hidden');
-        document.getElementById('approve-btn').disabled = true;
-      }
+      ownDevice = !!data.is_own_device;
+      updateApproveEnabled();
 
       document.getElementById('loading').classList.add('hidden');
       document.getElementById('approve-view').classList.remove('hidden');
 
       // Deep link for KV Approver Android app
       const appLink = document.createElement('a');
-      appLink.href = 'kvapp://session-request?id=' + encodeURIComponent(requestId) +
-        (approveToken ? '&token=' + encodeURIComponent(approveToken) : '');
+      appLink.href = 'kvapp://session-request?id=' + encodeURIComponent(requestId);
       appLink.className = 'open-in-app';
       appLink.textContent = 'Open in KV Approver app →';
       document.getElementById('approve-view').appendChild(appLink);
+    }
+
+    let ownDevice = false;
+    function updateApproveEnabled() {
+      const code = document.getElementById('approve-code').value.trim();
+      document.getElementById('approve-btn').disabled = !(ownDevice && code);
     }
 
     function formatHours(h) {
@@ -217,6 +222,7 @@
 
     // ── Approve / Reject ──────────────────────────────────────────────────────
     async function approveRequest() {
+      const approveToken = document.getElementById('approve-code').value.trim();
       if (!approveToken) { return; }
       const hours = parseInt(document.getElementById('duration').value, 10);
 
@@ -225,7 +231,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ approved_duration_hours: hours, token: approveToken }),
       });
-      if (resp.ok) {
+      if (resp.status === 404) {
+        showStatus('❌', 'Approval failed: wrong approval code, or the request expired.');
+      } else if (resp.ok) {
         showStatus('✅', 'Approved! Session token valid for ' + formatHours(hours) + '.');
       } else if (resp.status === 403) {
         showStatus('❌', "You don't have permission to approve this device's request.");

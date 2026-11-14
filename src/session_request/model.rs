@@ -32,15 +32,14 @@ pub struct CreateChallengeResponse {
 #[derive(Debug, Serialize)]
 pub struct CreateSessionRequestResponse {
     pub id: String,
-    /// Includes `approve_token` as a `token` query param — the only link/QR that can
-    /// successfully approve this request. Admin-facing surfaces (dashboard toast, list
-    /// endpoints) never see this token.
+    /// Approval page link (id only — it does NOT contain the approve token). The admin must
+    /// additionally enter `approve_token`, which the requesting device shows out-of-band.
     pub url: String,
     pub expires_at: String,
     /// Secret held only by the requester; required to poll for the session token.
     pub poll_secret: String,
-    /// Same value embedded in `url`, exposed separately for clients that build their own
-    /// deep link instead of parsing the URL (e.g. kv_apk's QR code).
+    /// Approval code the requesting device must display to the admin, who types it into the
+    /// approval page. Never embedded in `url`.
     pub approve_token: String,
 }
 
